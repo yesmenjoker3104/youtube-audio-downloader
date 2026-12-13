@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QProgressBar, QCheckBox, QGroupBox, QSpinBox, QTabWidget, QMenu,
     QProgressDialog,
 )
-from PySide6.QtCore import Qt, Signal, QObject, QRunnable, QThreadPool, Slot
+from PySide6.QtCore import Qt, Signal, QObject, QRunnable, QThreadPool, QTimer, Slot
 from PySide6.QtGui import QPixmap, QColor, QKeySequence, QIcon
 
 import updater
@@ -1054,6 +1054,7 @@ class MainWindow(QMainWindow):
 
         self._upd_sig = UpdateSignals()
         self._upd_busy = False
+        self._upd_manual = True
         self._upd_progress = None
         self._upd_sig.checked   .connect(self._on_update_checked)
         self._upd_sig.downloaded.connect(self._on_update_downloaded)
@@ -1086,6 +1087,8 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self._load_data()
+        if updater.is_frozen():
+            QTimer.singleShot(3000, lambda: self._check_for_updates(manual=False))
 
     # ── Build UI ───────────────────────────────────────────────────────────────
 
@@ -1102,7 +1105,9 @@ class MainWindow(QMainWindow):
     def _build_menu(self):
         help_menu = self.menuBar().addMenu("ヘルプ")
         act_upd = help_menu.addAction("アップデートを確認...")
-        act_upd.triggered.connect(self._check_for_updates)
+        act_upd.triggered.connect(
+            lambda _checked=False: self._check_for_updates(manual=True)
+        )
         help_menu.addSeparator()
         act_about = help_menu.addAction("バージョン情報")
         act_about.triggered.connect(self._show_about)
@@ -1802,40 +1807,54 @@ class MainWindow(QMainWindow):
         self._close_upd_progress()
         self._upd_busy = False
 
-    def _check_for_updates(self):
+    def _check_for_updates(self, manual: bool = True):
         if self._upd_busy:
             return
         if not updater.is_frozen():
-            QMessageBox.information(
-                self, "アップデート",
-                "ソースコードから実行中のため、自動アップデートは利用できません。\n"
-                f"現在のバージョン: {__version__}",
-            )
+            if manual:
+                QMessageBox.information(
+                    self, "アップデート",
+                    "ソースコードから実行中のため、自動アップデートは利用できません。\n"
+                    f"現在のバージョン: {__version__}",
+                )
             return
         if self._is_busy():
-            QMessageBox.information(
-                self, "アップデート",
-                "ダウンロードまたは音源分離の処理が完了してから、アップデートを確認してください。",
-            )
+            if manual:
+                QMessageBox.information(
+                    self, "アップデート",
+                    "ダウンロードまたは音源分離の処理が完了してから、"
+                    "アップデートを確認してください。",
+                )
             return
+        self._upd_manual = manual
         self._upd_busy = True
-        self._upd_progress = self._busy_dialog("最新バージョンを確認しています…")
+        if manual:
+            self._upd_progress = self._busy_dialog(
+                "最新バージョンを確認しています…"
+            )
         self._pool_misc.start(UpdateCheckWorker(self._upd_sig))
 
     def _on_update_checked(self, info):
         self._close_upd_progress()
         if info is None:
             self._upd_busy = False
-            QMessageBox.information(
-                self, "アップデート",
-                f"最新バージョンを使用しています。\n現在のバージョン: {__version__}",
-            )
+            if self._upd_manual:
+                QMessageBox.information(
+                    self, "アップデート",
+                    f"最新バージョンを使用しています。\n"
+                    f"現在のバージョン: {__version__}",
+                )
             return
+        notes = info.notes.strip()
+        if len(notes) > 1600:
+            notes = notes[:1600] + "\n\n（省略されました）"
+        notes_text = f"\n\n更新内容:\n{notes}" if notes else ""
         ans = QMessageBox.question(
             self, "アップデート",
             f"新しいバージョン {info.version} があります。\n"
             f"現在のバージョン: {__version__}\n\n"
-            "ダウンロードして、アプリを再起動しアップデートを適用しますか？",
+            "ダウンロードして、アプリを再起動しアップデートを適用しますか？"
+            f"{notes_text}",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes,
         )
         if ans != QMessageBox.Yes:
@@ -1868,7 +1887,10 @@ class MainWindow(QMainWindow):
 
     def _on_update_failed(self, msg: str):
         self._finish_update_attempt()
-        QMessageBox.warning(self, "アップデート", f"アップデートに失敗しました:\n{msg}")
+        if self._upd_manual:
+            QMessageBox.warning(
+                self, "アップデート", f"アップデートに失敗しました:\n{msg}"
+            )
 
     def closeEvent(self, event):
         """処理中に閉じようとした場合は確認ダイアログを表示し、中間ファイルを削除する"""
