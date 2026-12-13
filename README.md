@@ -2,6 +2,8 @@
 
 YouTube動画の音声ダウンロードと、Demucsによる音源分離を行うWindows/macOSアプリです。
 
+キーワードでYouTubeを検索し、最大50件の候補から複数動画をダウンロード一覧へ追加できます。
+
 ## Windows配布版の準備
 
 Windows版はPython環境からビルドする必要はありません。GitHub CLI (`gh`) でGitHub ReleaseのZIPを取得し、解凍したフォルダ一式をそのまま使用します。

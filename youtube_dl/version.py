@@ -1,2 +1,2 @@
 # リリース時はこの値を更新し、同じ値で `v<version>` のタグを push する（build.yml が一致を検証する）
-__version__ = "1.2.2"
+__version__ = "1.3.0"

@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QPushButton, QLineEdit, QLabel, QTableWidget, QTableWidgetItem,
     QFileDialog, QMessageBox, QHeaderView, QAbstractItemView,
     QProgressBar, QCheckBox, QGroupBox, QSpinBox, QTabWidget, QMenu,
-    QProgressDialog,
+    QProgressDialog, QDialog, QDialogButtonBox,
 )
 from PySide6.QtCore import Qt, Signal, QObject, QRunnable, QThreadPool, QTimer, Slot
 from PySide6.QtGui import QPixmap, QColor, QKeySequence, QIcon
@@ -158,6 +158,11 @@ class AppSignals(QObject):
     sep_error    = Signal(str, str)              # url, エラーメッセージ
 
 
+class SearchSignals(QObject):
+    found = Signal(object)
+    failed = Signal(str)
+
+
 # ── Workers ───────────────────────────────────────────────────────────────────
 
 class InfoWorker(QRunnable):
@@ -250,6 +255,55 @@ class ThumbWorker(QRunnable):
             self.sig.thumb_data.emit(self.url, data)
         except Exception:
             pass  # サムネイル取得失敗は無視
+
+
+class YouTubeSearchWorker(QRunnable):
+    """yt-dlpの検索機能でYouTube動画候補を取得する。"""
+
+    def __init__(self, query: str, sig: SearchSignals, limit: int = 50):
+        super().__init__()
+        self.query = query
+        self.sig = sig
+        self.limit = limit
+        self.setAutoDelete(True)
+
+    def run(self):
+        try:
+            import yt_dlp  # noqa: PLC0415
+
+            options = {
+                "quiet": True,
+                "no_warnings": True,
+                "skip_download": True,
+                "extract_flat": "in_playlist",
+                "noprogress": True,
+                "js_runtimes": JS_RUNTIMES,
+            }
+            with yt_dlp.YoutubeDL(options) as ydl:
+                result = ydl.extract_info(
+                    f"ytsearch{self.limit}:{self.query}",
+                    download=False,
+                )
+            entries = result.get("entries") or []
+            results = [_search_result(entry) for entry in entries if entry]
+            self.sig.found.emit([item for item in results if item["url"]])
+        except Exception as error:
+            self.sig.failed.emit(str(error))
+
+
+def _search_result(entry: dict) -> dict:
+    video_id = str(entry.get("id") or "")
+    raw_url = str(entry.get("webpage_url") or entry.get("url") or "")
+    url = raw_url
+    if not url.startswith(("http://", "https://")) and video_id:
+        url = f"https://www.youtube.com/watch?v={video_id}"
+    return {
+        "title": str(entry.get("title") or "タイトル不明"),
+        "url": url,
+        "thumb_url": str(entry.get("thumbnail") or ""),
+        "channel": str(entry.get("channel") or entry.get("uploader") or ""),
+        "duration": entry.get("duration"),
+    }
 
 
 class DownloadWorker(QRunnable):
@@ -1051,6 +1105,117 @@ class UpdateDownloadWorker(QRunnable):
             self.sig.failed.emit(str(e))
 
 
+def _format_duration(seconds) -> str:
+    try:
+        total = int(seconds)
+    except (TypeError, ValueError):
+        return ""
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
+
+
+class YouTubeSearchDialog(QDialog):
+    """YouTube検索結果から複数動画を選択して返すダイアログ。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("YouTube 動画検索")
+        self.resize(900, 600)
+        self.results: list[dict] = []
+        self.selected_results: list[dict] = []
+        self._signals = SearchSignals()
+        self._pool = QThreadPool()
+        self._pool.setMaxThreadCount(1)
+        self._signals.found.connect(self._on_found)
+        self._signals.failed.connect(self._on_failed)
+
+        layout = QVBoxLayout(self)
+        search_row = QHBoxLayout()
+        self.query_edit = QLineEdit()
+        self.query_edit.setPlaceholderText("曲名、動画タイトル、チャンネル名など")
+        self.query_edit.returnPressed.connect(self._search)
+        self.search_button = QPushButton("検索")
+        self.search_button.clicked.connect(self._search)
+        search_row.addWidget(self.query_edit, 1)
+        search_row.addWidget(self.search_button)
+        layout.addLayout(search_row)
+
+        self.status_label = QLabel("検索ワードを入力してください。")
+        layout.addWidget(self.status_label)
+
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["タイトル", "チャンネル", "長さ", "URL"])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.Stretch)
+        self.table.doubleClicked.connect(self._add_selected)
+        layout.addWidget(self.table, 1)
+
+        self.buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel
+        )
+        self.add_button = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.add_button.setText("選択した動画を追加")
+        self.add_button.setEnabled(False)
+        self.add_button.clicked.connect(self._add_selected)
+        self.buttons.rejected.connect(self.reject)
+        self.table.itemSelectionChanged.connect(self._refresh_add_button)
+        layout.addWidget(self.buttons)
+
+    def _search(self):
+        query = self.query_edit.text().strip()
+        if not query:
+            self.status_label.setText("検索ワードを入力してください。")
+            return
+        self.results = []
+        self.table.setRowCount(0)
+        self.add_button.setEnabled(False)
+        self.search_button.setEnabled(False)
+        self.status_label.setText("YouTubeを検索しています...")
+        self._pool.start(YouTubeSearchWorker(query, self._signals, limit=50))
+
+    def _on_found(self, results: list[dict]):
+        self.results = results
+        self.table.setRowCount(len(results))
+        for row, result in enumerate(results):
+            self.table.setItem(row, 0, QTableWidgetItem(result["title"]))
+            self.table.setItem(row, 1, QTableWidgetItem(result["channel"]))
+            self.table.setItem(
+                row, 2, QTableWidgetItem(_format_duration(result["duration"]))
+            )
+            self.table.setItem(row, 3, QTableWidgetItem(result["url"]))
+        self.search_button.setEnabled(True)
+        self.status_label.setText(
+            f"{len(results)}件見つかりました。"
+            " 複数行はCtrlキーまたはShiftキーで選択できます。"
+        )
+        self.query_edit.setFocus()
+
+    def _on_failed(self, message: str):
+        self.search_button.setEnabled(True)
+        self.status_label.setText(f"検索に失敗しました: {message}")
+
+    def _refresh_add_button(self):
+        self.add_button.setEnabled(bool(self.table.selectionModel().selectedRows()))
+
+    def _add_selected(self, _index=None):
+        rows = sorted(
+            {index.row() for index in self.table.selectionModel().selectedRows()}
+        )
+        self.selected_results = [self.results[row] for row in rows]
+        if self.selected_results:
+            self.accept()
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1140,9 +1305,13 @@ class MainWindow(QMainWindow):
         btn_add.setMinimumHeight(36)
         btn_add.setFixedWidth(80)
         btn_add.clicked.connect(self._add_url)
+        btn_search = QPushButton("YouTube検索")
+        btn_search.setMinimumHeight(36)
+        btn_search.clicked.connect(self._search_youtube)
         h1.addWidget(QLabel("URL:"))
         h1.addWidget(self.url_edit, 1)
         h1.addWidget(btn_add)
+        h1.addWidget(btn_search)
         v.addLayout(h1)
 
         # 出力先フォルダ行
@@ -1439,6 +1608,49 @@ class MainWindow(QMainWindow):
 
         # 情報取得を非同期で開始
         self._pool_misc.start(InfoWorker(url, self.sig))
+
+    def _search_youtube(self):
+        dialog = YouTubeSearchDialog(self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self._add_search_results(dialog.selected_results)
+
+    def _add_search_results(self, results: list[dict]):
+        existing = {entry.get("url") for entry in self.entries}
+        added = []
+        for result in results:
+            url = str(result.get("url") or "")
+            if not url or url in existing:
+                continue
+            existing.add(url)
+            added.append(
+                {
+                    "url": url,
+                    "title": str(result.get("title") or "タイトル不明"),
+                    "thumb_url": str(result.get("thumb_url") or ""),
+                    "downloaded": False,
+                }
+            )
+        if not added:
+            QMessageBox.information(
+                self,
+                "YouTube検索",
+                "追加できる動画がありません。すでに登録済みの可能性があります。",
+            )
+            return
+
+        self.entries = (added + self.entries)[:MAX_ENTRIES]
+        self._full_refresh()
+        self._save_data()
+        for entry in added:
+            if entry["thumb_url"]:
+                self._pool_misc.start(
+                    ThumbWorker(entry["url"], entry["thumb_url"], self.sig)
+                )
+        self.statusBar().showMessage(
+            f"YouTube検索から{len(added)}件をダウンロード一覧に追加しました。",
+            5000,
+        )
 
     def _show_context_menu(self, pos):
         """右クリックで選択行を再ダウンロード / 削除するメニューを表示"""

@@ -178,6 +178,66 @@ def test_download_worker_playlist_and_subdirectory(monkeypatch, tmp_path: Path) 
     assert "%(title)s" in Path(options["outtmpl"]).parent.name
 
 
+def test_youtube_search_worker_requests_50_results(monkeypatch) -> None:
+    searched: dict = {}
+
+    class YoutubeDL:
+        def __init__(self, options) -> None:
+            searched["options"] = options
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args) -> None:
+            return None
+
+        def extract_info(self, query, download):
+            searched["query"] = query
+            searched["download"] = download
+            return {
+                "entries": [
+                    {
+                        "id": "abc123",
+                        "title": "Search result",
+                        "uploader": "Channel",
+                        "duration": 125,
+                    }
+                ]
+            }
+
+    monkeypatch.setitem(
+        sys.modules,
+        "yt_dlp",
+        types.SimpleNamespace(YoutubeDL=YoutubeDL),
+    )
+    signals = app.SearchSignals()
+    found: list[list[dict]] = []
+    errors: list[str] = []
+    signals.found.connect(found.append)
+    signals.failed.connect(errors.append)
+
+    app.YouTubeSearchWorker("query", signals, limit=50).run()
+
+    assert searched["query"] == "ytsearch50:query"
+    assert searched["download"] is False
+    assert searched["options"]["extract_flat"] == "in_playlist"
+    assert found[0][0]["url"] == "https://www.youtube.com/watch?v=abc123"
+    assert not errors
+
+
+def test_search_result_uses_webpage_url() -> None:
+    result = app._search_result(
+        {
+            "id": "id",
+            "webpage_url": "https://youtu.be/id",
+            "title": "Title",
+            "channel": "Channel",
+        }
+    )
+
+    assert result["url"] == "https://youtu.be/id"
+
+
 def test_parse_demucs_progress() -> None:
     assert app._parse_demucs_line(
         "Connecting to https://fbaipublicfiles..."

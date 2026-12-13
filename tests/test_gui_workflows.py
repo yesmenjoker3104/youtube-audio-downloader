@@ -5,6 +5,7 @@ from pathlib import Path
 
 import app
 import pytest
+from PySide6.QtCore import QItemSelectionModel
 
 
 @pytest.fixture
@@ -85,6 +86,62 @@ def test_download_callbacks_update_entry_state(qapp, data_file: Path) -> None:
     assert window.entries[0]["mp3_path"] == "song.mp3"
     assert url not in window._dl_pending
     assert window.btn_start.isEnabled()
+    window.close()
+
+
+def test_search_dialog_selects_multiple_results(qapp) -> None:
+    dialog = app.YouTubeSearchDialog()
+    dialog._on_found(
+        [
+            {"title": "One", "channel": "", "duration": 60, "url": "one"},
+            {"title": "Two", "channel": "Channel", "duration": 125, "url": "two"},
+        ]
+    )
+    selection = QItemSelectionModel.SelectionFlag.Select
+    selection |= QItemSelectionModel.SelectionFlag.Rows
+    dialog.table.selectionModel().select(
+        dialog.table.model().index(0, 0),
+        selection,
+    )
+    dialog.table.selectionModel().select(
+        dialog.table.model().index(1, 0),
+        selection,
+    )
+
+    dialog._add_selected()
+
+    assert dialog.selected_results == dialog.results
+
+
+def test_add_search_results_skips_duplicates(
+    qapp, data_file: Path, monkeypatch, tmp_path: Path
+) -> None:
+    window = app.MainWindow()
+    window.entries = [
+        {
+            "url": "existing",
+            "title": "Existing",
+            "thumb_url": "",
+            "downloaded": False,
+        }
+    ]
+    started: list[object] = []
+    monkeypatch.setattr(window._pool_misc, "start", started.append)
+
+    window._add_search_results(
+        [
+            {"url": "existing", "title": "Existing", "thumb_url": ""},
+            {"url": "new-1", "title": "New 1", "thumb_url": "thumb-1"},
+            {"url": "new-2", "title": "New 2", "thumb_url": ""},
+        ]
+    )
+
+    assert [entry["url"] for entry in window.entries] == [
+        "new-1",
+        "new-2",
+        "existing",
+    ]
+    assert len(started) == 1
     window.close()
 
 
