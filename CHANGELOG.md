@@ -1,5 +1,11 @@
 # 変更履歴
 
+## [1.2.2]
+
+- Windowsの設定、履歴、Demucsモデルを `%APPDATA%\YoutubeAudioDownloader` へ移動した。
+- 音声の既定出力先を `Downloads\YoutubeAudioDownloader` に変更した。
+- 旧版でEXE隣に保存されていた履歴とモデルを初回起動時に移行するようにした。
+
 ## [1.2.1]
 
 - GitHub Actionsでアプリ依存関係を導入した後にテストを実行するよう修正した。

@@ -160,9 +160,11 @@ class AudioSeparator:
                         / 'YoutubeAudioDownloader' / 'models'
                     )
                 else:
-                    models_dir = str(Path(sys.executable).parent / 'models')
+                    models_dir = str(
+                        Path(os.environ['APPDATA']) / 'YoutubeAudioDownloader' / 'models'
+                    )
                 os.makedirs(models_dir, exist_ok=True)
-                os.environ['TORCH_HOME'] = models_dir
+                os.environ.setdefault('TORCH_HOME', models_dir)
             _patch_torchaudio_save()
             import socket as _socket
             _orig_timeout = _socket.getdefaulttimeout()
@@ -242,7 +244,15 @@ class AudioSeparator:
 
         # frozen EXE の場合、モデルキャッシュを exe 隣の models/ フォルダに集約する
         if getattr(sys, 'frozen', False):
-            models_dir = str(Path(sys.executable).parent / 'models')
+            if sys.platform == 'darwin':
+                models_dir = str(
+                    Path.home() / 'Library' / 'Application Support'
+                    / 'YoutubeAudioDownloader' / 'models'
+                )
+            else:
+                models_dir = str(
+                    Path(os.environ['APPDATA']) / 'YoutubeAudioDownloader' / 'models'
+                )
             env.setdefault('TORCH_HOME', models_dir)
         path_parts = []
 

@@ -5,6 +5,7 @@ import types
 from pathlib import Path
 
 import app
+import user_data
 
 
 class _SignalRecorder:
@@ -25,6 +26,45 @@ class _Signals:
         self.sep_progress = _SignalRecorder()
         self.sep_done = _SignalRecorder()
         self.sep_error = _SignalRecorder()
+
+
+def test_windows_user_data_uses_appdata(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+
+    result = user_data.application_data_dir(
+        frozen=True,
+        platform="win32",
+        executable=tmp_path / "app" / "YoutubeAudioDownloader.exe",
+    )
+
+    assert result == tmp_path / "YoutubeAudioDownloader"
+
+
+def test_windows_legacy_data_is_migrated(tmp_path: Path) -> None:
+    old_dir = tmp_path / "old"
+    new_dir = tmp_path / "new"
+    old_dir.mkdir()
+    (old_dir / "download_list.json").write_text("{}", encoding="utf-8")
+    (old_dir / "models").mkdir()
+    (old_dir / "models" / "model.th").write_bytes(b"model")
+
+    user_data.migrate_legacy_windows_data(old_dir, new_dir)
+
+    assert (new_dir / "download_list.json").read_text(encoding="utf-8") == "{}"
+    assert (new_dir / "models" / "model.th").read_bytes() == b"model"
+
+
+def test_windows_migration_does_not_overwrite_current_data(tmp_path: Path) -> None:
+    old_dir = tmp_path / "old"
+    new_dir = tmp_path / "new"
+    old_dir.mkdir()
+    new_dir.mkdir()
+    (old_dir / "download_list.json").write_text("old", encoding="utf-8")
+    (new_dir / "download_list.json").write_text("new", encoding="utf-8")
+
+    user_data.migrate_legacy_windows_data(old_dir, new_dir)
+
+    assert (new_dir / "download_list.json").read_text(encoding="utf-8") == "new"
 
 
 def _fake_yt_dlp(info: dict | None = None) -> types.SimpleNamespace:

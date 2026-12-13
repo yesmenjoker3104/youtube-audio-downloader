@@ -20,6 +20,12 @@ import logging
 import urllib.request
 from pathlib import Path
 
+from user_data import (
+    application_data_dir,
+    default_output_dir,
+    migrate_legacy_windows_data,
+)
+
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLineEdit, QLabel, QTableWidget, QTableWidgetItem,
@@ -68,12 +74,14 @@ _BUNDLE_DIR = Path(sys._MEIPASS) if _IS_FROZEN else Path(__file__).parent
 _log = logging.getLogger(__name__)
 _log.addHandler(logging.NullHandler())
 
-# macOS frozen: App Translocation で .app バンドルが読み取り専用になるため
-# 書き込みが必要なデータは ~/Library/Application Support/YoutubeAudioDownloader/ に保存する
-if _IS_FROZEN and sys.platform == 'darwin':
-    _USER_DATA_DIR = Path.home() / 'Library' / 'Application Support' / 'YoutubeAudioDownloader'
-else:
-    _USER_DATA_DIR = _BASE_DIR
+_USER_DATA_DIR = application_data_dir(
+    frozen=_IS_FROZEN,
+    platform=sys.platform,
+    executable=Path(sys.executable),
+    source_file=Path(__file__),
+)
+if _IS_FROZEN and sys.platform == 'win32':
+    migrate_legacy_windows_data(_BASE_DIR, _USER_DATA_DIR)
 _USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 _models_dir = str(_USER_DATA_DIR / 'models')
@@ -698,7 +706,8 @@ class LocalSepWidget(QWidget):
         self.setAcceptDrops(True)
         self.files:  list = []   # 絶対パスのリスト
         self.states: dict = {}   # path → {done, error, separating, progress, queued}
-        self.output_dir   = str(Path.home() / 'Downloads')
+        self.output_dir   = str(default_output_dir())
+        Path(self.output_dir).mkdir(parents=True, exist_ok=True)
         self.sig          = LocalSepSignals()
         self._pool        = QThreadPool()
         self._pool.setMaxThreadCount(3)
@@ -1049,7 +1058,8 @@ class MainWindow(QMainWindow):
         self.resize(1100, 720)
 
         self.entries: list[dict] = []
-        self.output_dir: str = str(Path.home() / "Downloads")
+        self.output_dir: str = str(default_output_dir())
+        Path(self.output_dir).mkdir(parents=True, exist_ok=True)
         self.sig = AppSignals()
 
         self._upd_sig = UpdateSignals()

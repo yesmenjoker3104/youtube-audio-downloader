@@ -50,8 +50,7 @@ def test_history_returns_serialized_entries(monkeypatch, tmp_path: Path, capsys)
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(cli.sys, "frozen", False, raising=False)
-    monkeypatch.setattr(cli, "__file__", str(tmp_path / "cli.py"))
+    monkeypatch.setattr(cli, "DATA_FILE", data_file)
 
     assert cli._history() is True
     payload = json.loads(capsys.readouterr().out)

@@ -345,10 +345,10 @@ Node.js（または Deno）がインストールされていると、YouTube の
 A. 初回は AI モデルのダウンロード（約 400MB）が必要です。また、GPU がない PC では CPU 処理となるため 1 曲あたり数分〜十数分かかる場合があります。「並列数」を `1` に下げると安定して処理できます。
 
 **Q. リストを閉じたら消えてしまった**  
-A. ダウンロードリストは `download_list.json` に自動保存されます。アプリを再起動すると復元されます。
+A. ダウンロードリストは `%APPDATA%\YoutubeAudioDownloader\download_list.json` に自動保存されます（macOSは `~/Library/Application Support/YoutubeAudioDownloader/`）。アプリを再起動すると復元されます。
 
 **Q. どのフォルダにモデルがキャッシュされる？**  
-A. EXE 版は `<EXE と同じフォルダ>\models\` に保存されます。開発版は `youtube_dl\models\` に保存されます。
+A. WindowsのEXE版は `%APPDATA%\YoutubeAudioDownloader\models\`、macOS版は `~/Library/Application Support/YoutubeAudioDownloader/models/` に保存されます。開発版は `youtube_dl\models\` に保存されます。
 
 **Q. プレイリスト全体をまとめてダウンロードしたい**  
 A. 現バージョンではプレイリスト URL を追加した場合、先頭の 1 曲のみ取得されます。プレイリスト内の URL を個別に追加してください。

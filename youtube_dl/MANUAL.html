@@ -593,14 +593,16 @@ python app.py</pre>
     <div class="faq-body">
       ダウンロードリストは <code>download_list.json</code> に自動保存されます。
       アプリを再起動すると前回のリストが復元されます。
-      <code>download_list.json</code> は EXE / <code>app.py</code> と同じフォルダに作成されます。
+      Windows版は <code>%APPDATA%\YoutubeAudioDownloader\download_list.json</code>、
+      macOS版は <code>~/Library/Application Support/YoutubeAudioDownloader/</code> に作成されます。
     </div>
   </details>
 
   <details>
     <summary>モデルのキャッシュはどこに保存される？</summary>
     <div class="faq-body">
-      <strong>EXE 版:</strong> <code>&lt;EXE と同じフォルダ&gt;\models\hub\checkpoints\</code><br>
+      <strong>Windows EXE 版:</strong> <code>%APPDATA%\YoutubeAudioDownloader\models\hub\checkpoints\</code><br>
+      <strong>macOS 版:</strong> <code>~/Library/Application Support/YoutubeAudioDownloader/models/hub/checkpoints/</code><br>
       <strong>開発版 (app.py):</strong> <code>youtube_dl\models\hub\checkpoints\</code><br>
       ファイル名は <code>*.th</code> 形式です。初回以降は再ダウンロードされません。
     </div>

@@ -6,10 +6,11 @@ import json
 import sys
 from pathlib import Path
 
-from app import AppSignals, DownloadWorker, SeparateWorker
+from app import DATA_FILE, AppSignals, DownloadWorker, SeparateWorker
+from user_data import default_output_dir
 
 
-DEFAULT_OUTPUT_DIR = Path.home() / "Downloads" / "YoutubeAudioDownloader"
+DEFAULT_OUTPUT_DIR = default_output_dir()
 STEM_CHOICES = ("vocals", "drums", "bass", "guitar", "piano", "other")
 
 
@@ -61,10 +62,7 @@ def _configure_parser() -> argparse.ArgumentParser:
 
 
 def _history() -> bool:
-    if getattr(sys, "frozen", False):
-        data_file = Path(sys.executable).parent / "download_list.json"
-    else:
-        data_file = Path(__file__).parent / "download_list.json"
+    data_file = DATA_FILE
     if not data_file.exists():
         print(json.dumps({"ok": True, "entries": [], "count": 0}, ensure_ascii=True))
         return True

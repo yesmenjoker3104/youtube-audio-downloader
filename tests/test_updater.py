@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "youtube_dl"))
 import updater
 
 
-def _release_payload(version: str = "1.2.2") -> str:
+def _release_payload(version: str = "1.2.3") -> str:
     asset = updater.asset_name()
     return json.dumps(
         {
@@ -46,7 +46,7 @@ def test_check_for_update_reads_release_and_required_assets(monkeypatch) -> None
     release = updater.check_for_update()
 
     assert release is not None
-    assert release.version == "1.2.2"
+    assert release.version == "1.2.3"
     assert release.notes == "更新内容です。"
     assert release.checksum_asset == f"{release.asset}.sha256"
 
@@ -65,7 +65,7 @@ def test_check_for_update_requires_checksum_asset(monkeypatch) -> None:
     asset = updater.asset_name()
     payload = json.dumps(
         {
-            "tag_name": "v1.2.2",
+            "tag_name": "v1.2.3",
             "assets": [{"name": asset}],
         }
     )
