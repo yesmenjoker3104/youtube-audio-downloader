@@ -4,7 +4,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Repository = 'yesmenjoker3104/youtube-audio-downloader'
-$Release = 'dev-latest'
 $Asset = 'YoutubeAudioDownloader-Windows.zip'
 $ZipPath = Join-Path $env:TEMP $Asset
 
@@ -12,8 +11,8 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw 'GitHub CLI (gh) was not found. Install it from https://cli.github.com/.'
 }
 
-Write-Host 'Downloading the Windows release ZIP from GitHub...' -ForegroundColor Cyan
-gh release download $Release --repo $Repository --pattern $Asset --clobber --output $ZipPath
+Write-Host 'Downloading the latest stable Windows release ZIP from GitHub...' -ForegroundColor Cyan
+gh release download --repo $Repository --pattern $Asset --clobber --output $ZipPath
 if ($LASTEXITCODE -ne 0) {
     throw 'Release ZIP download failed. Check gh auth status and the release asset.'
 }

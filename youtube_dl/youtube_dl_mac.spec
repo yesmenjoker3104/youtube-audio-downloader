@@ -8,6 +8,11 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_sub
 import sys
 from pathlib import Path
 
+version_path = Path(SPECPATH) / 'version.py'
+version_globals = {}
+exec(version_path.read_text(encoding='utf-8'), version_globals)
+app_version = version_globals['__version__']
+
 # yt-dlp
 yt_dlp_datas, yt_dlp_binaries, yt_dlp_hiddenimports = collect_all('yt_dlp')
 
@@ -127,7 +132,8 @@ app = BUNDLE(
     bundle_identifier='com.local.youtubeaudiodownloader',
     info_plist={
         'CFBundleDisplayName': 'YouTube Audio Downloader',
-        'CFBundleShortVersionString': '0.1.1',
+        'CFBundleShortVersionString': app_version,
+        'CFBundleVersion': app_version,
         'NSHighResolutionCapable': True,
         'NSMicrophoneUsageDescription': 'This app does not use the microphone.',
     },

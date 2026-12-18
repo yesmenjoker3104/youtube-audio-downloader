@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app import DATA_FILE, AppSignals, DownloadWorker, SeparateWorker
 from user_data import default_output_dir
+from version import __version__
 
 
 DEFAULT_OUTPUT_DIR = default_output_dir()
@@ -34,6 +35,7 @@ def _configure_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="YouTubeの音声ダウンロードとDemucsによる音源分離を実行します。",
     )
+    parser.add_argument("--version", action="version", version=__version__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     download = subparsers.add_parser("download", help="YouTube URLをダウンロードする")

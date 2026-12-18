@@ -13,9 +13,11 @@ gh auth login
 .\setup.ps1
 ```
 
-`setup.ps1` は次のリリースアセットを取得します。
+`setup.ps1` は、GitHub の最新の正式リリースから次のアセットを取得します。
 
-`https://github.com/yesmenjoker3104/youtube-audio-downloader/releases/download/dev-latest/YoutubeAudioDownloader-Windows.zip`
+`https://github.com/yesmenjoker3104/youtube-audio-downloader/releases/latest/download/YoutubeAudioDownloader-Windows.zip`
+
+`dev-latest` は開発用ビルドで、正式版より古い場合があります。
 
 既定の展開先は `release_runtime\YoutubeAudioDownloader` です。ここには少なくとも次が含まれます。
 

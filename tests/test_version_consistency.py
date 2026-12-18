@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -19,6 +20,21 @@ def test_changelog_top_entry_matches_version() -> None:
 
     assert match is not None
     assert match.group(1) == __version__
+
+
+def test_plugin_manifest_matches_version() -> None:
+    manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+
+    assert manifest["version"] == __version__
+
+
+def test_distribution_instructions_use_latest_stable_release() -> None:
+    setup = (ROOT / "setup.ps1").read_text(encoding="utf-8-sig")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert "release download --repo $Repository" in setup
+    assert "download/dev-latest/" not in readme
+    assert "releases/latest/download/" in readme
 
 
 def test_release_tag_matches_version() -> None:

@@ -78,6 +78,16 @@ jobs:
         working-directory: youtube_dl
         run: pyinstaller youtube_dl.spec --noconfirm
 
+      - name: Verify packaged application version
+        working-directory: youtube_dl
+        shell: pwsh
+        run: |
+          $expected = (python -c "from version import __version__; print(__version__)").Trim()
+          $actual = (& .\dist\YoutubeAudioDownloader\YoutubeAudioDownloaderCli.exe --version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
+              throw "パッケージ版のバージョンが一致しません: expected=$expected actual=$actual"
+          }
+
       - name: Copy plugin.json into dist
         shell: pwsh
         run: Copy-Item plugin.json youtube_dl/dist/YoutubeAudioDownloader/plugin.json
@@ -171,6 +181,17 @@ jobs:
       - name: Build with PyInstaller
         working-directory: youtube_dl
         run: pyinstaller youtube_dl_mac.spec --noconfirm
+
+      - name: Verify packaged application version
+        working-directory: youtube_dl
+        run: |
+          EXPECTED=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' version.py)
+          ACTUAL=$(
+            /usr/libexec/PlistBuddy \
+              -c 'Print :CFBundleShortVersionString' \
+              dist/YoutubeAudioDownloader.app/Contents/Info.plist
+          )
+          test "$ACTUAL" = "$EXPECTED"
 
       - name: Remove quarantine attribute
         working-directory: youtube_dl

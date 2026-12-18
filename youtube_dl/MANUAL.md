@@ -56,9 +56,11 @@ gh auth login
 .\setup.ps1
 ```
 
-既定の配置先は `release_runtime\YoutubeAudioDownloader` です。取得元は次のWindows配布アセットです。
+既定の配置先は `release_runtime\YoutubeAudioDownloader` です。取得元は、GitHub の最新の正式リリースにある次の Windows 配布アセットです。
 
-`https://github.com/yesmenjoker3104/youtube-audio-downloader/releases/download/dev-latest/YoutubeAudioDownloader-Windows.zip`
+`https://github.com/yesmenjoker3104/youtube-audio-downloader/releases/latest/download/YoutubeAudioDownloader-Windows.zip`
+
+`dev-latest` は開発用ビルドで、正式版より古い場合があるため配布版の準備には使用しません。
 
 ### EXE ファイルで起動する場合
 

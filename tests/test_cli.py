@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 import cli
 
 
@@ -30,6 +32,14 @@ def test_separate_parser_defaults_to_all_stems() -> None:
 
     assert args.files == [Path("song.mp3")]
     assert set(args.stems) == set(cli.STEM_CHOICES)
+
+
+def test_version_flag_prints_application_version(capsys) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        cli._configure_parser().parse_args(["--version"])
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == cli.__version__
 
 
 def test_history_returns_serialized_entries(monkeypatch, tmp_path: Path, capsys) -> None:
